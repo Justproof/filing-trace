@@ -138,6 +138,47 @@ out=$("$SCRIPT" --ua "Test test@example.com" --cik 0001413745 --json)
 check "--json persons in cover-page order" "Unistar Group Holdings Limited,Rui Du" "$(printf '%s' "$out" | jq -r '.filings[] | select(.accession == "0001104659-22-043384") | [.persons[].name] | join(",")')"
 check "--json unread count" 33 "$(printf '%s' "$out" | jq '.unread')"
 
+# US-007: Item 3 and the names to search next.
+out=$("$SCRIPT" --ua "Test test@example.com" --cik 0001413745)
+contains "Item 3 of the 2022 Unistar amendment" 'ITEM 3  Item 3 of the Schedule 13D is hereby amended and supplemented by adding the following: On April 6, 2022, the Company entered into an investment agreement (the "Agreement") with Unistar Group Holdings Ltd.' "$out"
+contains "search next lists Rui Du" '  filing-trace.sh "Rui Du"    # IN' "$out"
+contains "search next keeps cover-page order" '  filing-trace.sh "Unistar Group Holdings Limited"    # CO
+  filing-trace.sh "Rui Du"    # IN' "$out"
+case "$out" in *'filing-trace.sh "Yueda Digital Holding"'*) check "the company itself is not a next search" no yes ;; *) check "the company itself is not a next search" yes yes ;; esac
+case "$out" in *"13-1957714"*) check "tax ID numbers are stripped from names" no yes ;; *) check "tax ID numbers are stripped from names" yes yes ;; esac
+case "$out" in *"&ldquo;"*|*"&rdquo;"*) check "quote entities are decoded" no yes ;; *) check "quote entities are decoded" yes yes ;; esac
+contains "the questions" "ASK IN WRITING BEFORE YOU SIGN
+  1. Who owns or controls the company that signs?" "$out"
+contains "question 2 names the individuals" "How is the signer related to Dan Shao, Herman Man Guo, Qing Xu, Rui Du, Zhichao Li?" "$out"
+contains "the footer" "Data from SEC EDGAR, the SEC's public filing system. Not affiliated with or approved by the SEC." "$out"
+
+# US-008: the signer check, a match in either name order and a miss.
+out=$("$SCRIPT" --ua "Test test@example.com" --cik 0001413745 --signer "Man Guo")
+contains "signer found in reversed order" "SIGNER      Man Guo
+  found on: 2026-04-16 3 0001425951-26-000003" "$out"
+contains "question 1 names the signer" "1. Who owns or controls Man Guo?" "$out"
+out=$("$SCRIPT" --ua "Test test@example.com" --cik 0001413745 --signer "Rui Du")
+contains "question 2 leaves out the signer" "How is the signer related to Dan Shao, Herman Man Guo, Qing Xu, Zhichao Li?" "$out"
+out=$("$SCRIPT" --ua "Test test@example.com" --cik 0001413745 --signer "Unistar Group Holdings, Ltd.")
+contains "signer matches without Ltd and punctuation" "  found on: 2022-04-07 SC 13D/A 0001104659-22-043384" "$out"
+out=$("$SCRIPT" --ua "Test test@example.com" --cik 0001413745 --signer "Artemis Power Tech LLC")
+contains "a signer not in the filings" "SIGNER      Artemis Power Tech LLC
+  not in these filings" "$out"
+out=$("$SCRIPT" --ua "Test test@example.com" --cik 0001413745 --signer "AirNet Technology Inc.")
+contains "a signer that is the company under a former name" "  found on: the company itself (current or former name)" "$out"
+
+# US-009: a 429 stops the run with the fair-access link.
+out=$("$SCRIPT" --ua "Test test@example.com" --cik 429 2>&1)
+check "a 429 exits 4" 4 "$?"
+contains "a 429 points to the fair-access rules" "https://www.sec.gov/os/accessing-edgar-data" "$out"
+
+# US-010: --json is one object with every part.
+out=$("$SCRIPT" --ua "Test test@example.com" --cik 0001413745 --signer "Rui Du" --json)
+printf '%s' "$out" | jq -e '.cik and .name and (.formerNames | length == 2) and (.filings | length == 59)
+    and (.search_next | length > 0) and (.signer.matches | length > 0) and (.questions | length == 3)' >/dev/null
+check "--json has every part" 0 "$?"
+check "--json Item 3 on the Unistar amendment" "yes" "$(printf '%s' "$out" | jq -r '.filings[] | select(.accession == "0001104659-22-043384") | if (.item3 | test("April 6, 2022")) then "yes" else "no" end')"
+
 # Bad input.
 "$SCRIPT" --ua "Test test@example.com" --cik 14x >/dev/null 2>&1
 check "non-digit CIK exits 2" 2 "$?"

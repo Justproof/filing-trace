@@ -13,7 +13,7 @@
 
 set -euo pipefail
 
-VERSION="0.4.0"
+VERSION="1.0.0"
 PAUSE_SECONDS="0.15"
 MAX_DOCUMENTS=25
 FAIR_ACCESS_URL="https://www.sec.gov/os/accessing-edgar-data"
@@ -123,12 +123,19 @@ url_hash() {
 # network, so the tests run offline. With EDGAR_RECORD set to a folder, a live run
 # also saves each response there, under the same key, to become a fixture.
 edgar_get() {
-    local url="$1"
+    local url="$1" fixture_status
     if [ -n "${EDGAR_FIXTURES:-}" ]; then
         local file
         file="$EDGAR_FIXTURES/$(url_hash "$url").body"
         if [ -n "${EDGAR_FIXTURES_LOG:-}" ]; then
             printf '%s\t%s\n' "$UA" "$url" >>"$EDGAR_FIXTURES_LOG"
+        fi
+        if [ -f "${file%.body}.status" ]; then
+            fixture_status=$(cat "${file%.body}.status")
+            case "$fixture_status" in
+                403|429) die 4 "the SEC answered $fixture_status for $url. Slow down and check your User-Agent: $FAIR_ACCESS_URL" ;;
+                *) die 4 "the SEC answered $fixture_status for $url" ;;
+            esac
         fi
         [ -f "$file" ] || die 5 "no fixture for $url"
         cat "$file"
@@ -214,21 +221,6 @@ EOF
         | map(sort_by(.source == "mention") | .[0])
         | map(. + {index: "https://www.sec.gov/Archives/edgar/data/\((.path_cik // $cik) | tonumber)/\(.accession | gsub("-"; ""))/\(.accession)-index.html"})
         | sort_by(.date) | reverse'
-}
-
-print_names() {
-    printf '%s' "$1" | jq -r '
-        "NAME        \(.name)",
-        "TICKERS     \(.tickers | join(", ") | if . == "" then "none" else . end)",
-        (.formerNames[] | "FORMER      \(.name)  from \(.from[0:10]) to \(.to[0:10])")'
-}
-
-print_filings() {
-    printf '%s' "$1" | jq -r '
-        "FILINGS     \(length) ownership filings, newest first"
-        + (map(select(.source == "mention")) | length | if . > 0 then " (\(.) only mention a former name)" else "" end),
-        (.[] | "  \(.date)  \(.form | . + (" " * (14 - length)))\(.accession)  \(.index)"
-               + (if .source == "mention" then "  mentions \(.mentions)" else "" end))'
 }
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -322,22 +314,29 @@ parse_form_d_xml() {
 
 # Old HTML and text 13Ds and 13Gs: strip the tags, then read the text after each
 # cover-page label up to the next row's label. These values are marked "text".
-parse_schedule_html() {
+html_text() {
     local file="$1" nbsp rsquo
     nbsp=$(printf '\302\240')
     rsquo=$(printf '\342\200\231')
     sed -e 's/<[^>]*>/ /g' \
         -e 's/&nbsp;/ /g; s/&#160;/ /g; s/&#xa0;/ /g; s/&#xA0;/ /g' \
         -e "s/&#8217;/'/g; s/&rsquo;/'/g; s/&#146;/'/g; s/$rsquo/'/g" \
+        -e 's/&ldquo;/"/g; s/&rdquo;/"/g; s/&#8220;/"/g; s/&#8221;/"/g; s/&quot;/"/g; s/&#34;/"/g' \
+        -e 's/&mdash;/-/g; s/&ndash;/-/g; s/&#8212;/-/g; s/&#8211;/-/g; s/&lt;/</g; s/&gt;/>/g' \
         -e 's/&amp;/\&/g; s/&#38;/\&/g' \
         -e "s/$nbsp/ /g" "$file" \
-    | tr '\r\n\t' '   ' | tr -s ' ' \
-    | awk '
+    | tr '\r\n\t' '   ' | tr -s ' '
+    echo
+}
+
+parse_schedule_html() {
+    html_text "$1" | awk '
         function clean(v) {
             gsub(/^[ .:;,0-9]+/, "", v)
             gsub(/[ .:;,(]+$/, "", v)
             gsub(/ [0-9]+$/, "", v)
             gsub(/ *\([0-9]+\)$/, "", v)
+            gsub(/ +[0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9][0-9]$/, "", v)
             gsub(/^ +| +$/, "", v)
             return v
         }
@@ -375,12 +374,44 @@ parse_schedule_html() {
         }'
 }
 
+# Item 3, "Source and Amount of Funds or Other Consideration": who paid and with
+# what. Structured filings carry it in a field; older ones are read from the text
+# after the last cover page, up to Item 4. Trimmed to 400 characters.
+item3_text() {
+    local file="$1" form="$2" text=""
+    case "$form" in
+        "SCHEDULE 13D"*) text=$(xml_value "$file" "//*[local-name()='fundsSource']") ;;
+        "SC 13D"*)
+            text=$(html_text "$file" | awk '
+                {
+                    low = tolower($0)
+                    last = 0; pos = 1
+                    while ((at = index(substr(low, pos), "type of reporting person")) > 0) { last = pos + at - 1; pos = last + 1 }
+                    rest = substr(low, last + 1)
+                    if (!match(rest, /item 3[.: ]/)) exit
+                    start = last + RSTART + RLENGTH
+                    tail = substr(low, start)
+                    stop = index(tail, "item 4")
+                    if (!stop) stop = 800
+                    print substr($0, start, stop - 1)
+                }') ;;
+    esac
+    text=$(printf '%s' "$text" | tr -s ' \n\t' '   ' | sed -e 's/^[ .:]*//' -e 's/ *$//')
+    case "$text" in
+        [Ss]ource\ and\ [Aa]mount*) text=$(printf '%s' "$text" | sed -E 's/^[Ss]ource and [Aa]mount of [Ff]unds( or [Oo]ther [Cc]onsideration)?[ .:]*//') ;;
+    esac
+    if [ "${#text}" -gt 400 ]; then
+        text="$(printf '%s' "$text" | cut -c1-397)..."
+    fi
+    printf '%s' "$text"
+}
+
 # Reads the cover pages of up to MAX_DOCUMENTS filings from the list (never the
 # filings that only mention a former name) and prints them as one JSON object keyed
 # by accession number, plus the count of filings left unread over the cap.
 read_cover_pages() {
     local cik="$1" filings="$2"
-    local result='{}' docs_read=0 unread=0 row form accession document url tmp lines persons
+    local result='{}' docs_read=0 unread=0 row form accession document url tmp lines persons funds
     while IFS="$(printf '\t')" read -r form accession document; do
         [ -n "$accession" ] || continue
         if [ "$docs_read" -ge "$MAX_DOCUMENTS" ]; then
@@ -399,29 +430,19 @@ read_cover_pages() {
             3|4) lines=$(parse_ownership_xml "$tmp") ;;
             *) lines=$(parse_schedule_html "$tmp") ;;
         esac
+        funds=$(item3_text "$tmp" "$form")
         rm -f "$tmp"
-        persons=$(printf '%s\n' "$lines" | jq -Rnc --arg url "$url" '
+        persons=$(printf '%s\n' "$lines" | jq -Rnc --arg url "$url" --arg item3 "$funds" '
             [inputs | select(length > 0) | split("\t")
              | {name: .[0], place: .[1], place_is: .[4], type: .[2], from_text: (.[3] == "text")}]
             | reduce .[] as $p ([]; if any(.[]; . == $p) then . else . + [$p] end)
-            | {document: $url, persons: .}' 2>/dev/null \
+            | {document: $url, persons: ., item3: (if $item3 == "" then null else $item3 end)}' 2>/dev/null \
             || printf '{"document":"%s","persons":[]}' "$url")
         result=$(jq -cn --argjson r "$result" --arg a "$accession" --argjson p "$persons" '$r + {($a): $p}')
     done <<EOF
 $(printf '%s' "$filings" | jq -r '.[] | select(.source == "list") | [.form, .accession, (.document // "null")] | @tsv')
 EOF
     jq -cn --argjson pages "$result" --argjson unread "$unread" '{pages: $pages, unread: $unread}'
-}
-
-print_cover_pages() {
-    printf '%s' "$1" | jq -r '
-        .covers.pages as $pages
-        | ([.filings[] | select($pages[.accession]) | . + $pages[.accession]]) as $read
-        | "COVERS      \($read | length) filings read" + (if .covers.unread > 0 then ", \(.covers.unread) more over the --max cap (raise it with --max)" else "" end),
-          ($read[] | "  \(.date)  \(.form)  \(.accession)  \(.document)",
-             (if (.persons | length) == 0 then "    (no names found; open the filing)"
-              else (.persons[] | "    \(.name)  |  \(.place_is) \(if .place == "" then "?" else .place end)  |  \(if .type == "" then "?" else .type end)"
-                                  + (if .from_text then "  (from text, check the filing)" else "" end)) end))'
 }
 
 # Searches EDGAR full-text search for the exact name and sets CIK to the filer the
@@ -467,6 +488,81 @@ SEARCH_TOTAL=""
 SEARCH_READ=""
 SEARCH_LEAD=""
 
+# Builds the whole result as one JSON object: names, filings with their cover pages
+# and Item 3, the names to search next, the signer check and the questions to ask.
+build_report() {
+    local submissions="$1" filings="$2" covers="$3"
+    printf '%s' "$submissions" | jq \
+        --arg cik "$CIK" --arg query "$NAME" --arg hits "$SEARCH_TOTAL" --arg signer "$SIGNER" \
+        --argjson filings "$filings" --argjson covers "$covers" '
+        def norm: ascii_downcase | gsub("[^a-z0-9 ]"; " ")
+            | gsub("\\b(ltd|limited|inc|incorporated|llc|corp|corporation)\\b"; " ")
+            | gsub(" +"; " ") | ltrimstr(" ") | rtrimstr(" ");
+        def tokens: norm | split(" ") | sort;
+        def same($a; $b): ($a | norm) == ($b | norm) or (($a | tokens) == ($b | tokens));
+
+        ([.name] + [.formerNames[].name]) as $company
+        | [$filings[] | . + ($covers.pages[.accession] // {})] as $all
+        | ([$all[] | select(.persons) | . as $f | .persons[] | . + {date: $f.date, form: $f.form, accession: $f.accession, document: $f.document}]) as $people
+        | ($people
+           | reduce .[] as $p ([]; if any(.[]; same(.name; $p.name)) then . else . + [$p] end)
+           | map(select(.name as $n | all($company[]; same(.; $n) | not)))
+           | map({name, type, place, place_is,
+                  command: "filing-trace.sh \"\(.name)\""})) as $next
+        | (if $signer == "" then null else
+            {name: $signer,
+             matches: ([($company[] | select(same(.; $signer)) | {name: ., where: "the company itself (current or former name)"})]
+                       + [$people[] | select(same(.name; $signer))
+                          | {name, where: "\(.date) \(.form) \(.accession)", document}])}
+           end) as $signer_check
+        | ([$people[] | select(.type == "IN") | .name | select($signer == "" or (same(.; $signer) | not))] | unique | .[0:5]) as $individuals
+        | {query: (if $query == "" then null else $query end),
+           hits: (if $hits == "" then null else ($hits | tonumber) end),
+           cik: $cik, name, tickers,
+           formerNames: [.formerNames[] | {name, from: .from[0:10], to: .to[0:10]}],
+           filings: $all,
+           unread: $covers.unread,
+           search_next: $next,
+           signer: $signer_check,
+           questions: [
+             "Who owns or controls \(if $signer == "" then "the company that signs" else $signer end)? For a company, ask for its members or shareholders; for a person, ask whom they sign for.",
+             (if ($individuals | length) > 0
+              then "How is the signer related to \($individuals | join(", "))? Each is named as an individual (type IN) on a cover page."
+              else "How is the signer related to the people and companies named in these filings?" end),
+             "Where did the money in Item 3 come from, and does any of it pass to or from the signer?"
+           ]}'
+}
+
+print_report() {
+    printf '%s' "$1" | jq -r '
+        "CIK \(.cik)",
+        "NAME        \(.name)",
+        "TICKERS     \(.tickers | join(", ") | if . == "" then "none" else . end)",
+        (.formerNames[] | "FORMER      \(.name)  from \(.from) to \(.to)"),
+        "FILINGS     \(.filings | length) ownership filings, newest first"
+          + (.filings | map(select(.source == "mention")) | length | if . > 0 then " (\(.) only mention a former name)" else "" end),
+        (.filings[] | "  \(.date)  \(.form | . + (" " * (14 - length)))\(.accession)  \(.index)"
+                      + (if .source == "mention" then "  mentions \(.mentions)" else "" end)),
+        ([.filings[] | select(.persons)]) as $read
+        | "COVERS      \($read | length) filings read" + (if .unread > 0 then ", \(.unread) more over the --max cap (raise it with --max)" else "" end),
+          ($read[] | "  \(.date)  \(.form)  \(.accession)  \(.document)",
+             (if (.persons | length) == 0 then "    (no names found; open the filing)"
+              else (.persons[] | "    \(.name)  |  \(.place_is) \(if .place == "" then "?" else .place end)  |  \(if .type == "" then "?" else .type end)"
+                                  + (if .from_text then "  (from text, check the filing)" else "" end)) end),
+             (if .item3 then "    ITEM 3  \(.item3)" else empty end)),
+        "SEARCH NEXT \(.search_next | length) names from the cover pages, one search each:",
+        (.search_next[] | "  \(.command)" + (if .type and .type != "" then "    # \(.type)" else "" end)),
+        (if .signer then
+            "SIGNER      \(.signer.name)",
+            (if (.signer.matches | length) == 0 then "  not in these filings"
+             else (.signer.matches[] | "  found on: \(.where)" + (if .document then "  \(.document)" else "" end)) end)
+         else empty end),
+        "ASK IN WRITING BEFORE YOU SIGN",
+        (.questions | to_entries[] | "  \(.key + 1). \(.value)"),
+        "",
+        "Data from SEC EDGAR, the SEC'"'"'s public filing system. Not affiliated with or approved by the SEC."'
+}
+
 main() {
     parse_args "$@"
     check_dependencies
@@ -479,27 +575,17 @@ main() {
         fi
     fi
 
-    local submissions filings covers
+    local submissions filings covers report
     submissions=$(edgar_get "https://data.sec.gov/submissions/CIK${CIK}.json")
     filings=$(list_filings "$CIK" "$submissions")
     covers=$(read_cover_pages "$CIK" "$filings")
+    report=$(build_report "$submissions" "$filings" "$covers")
 
     if [ "$JSON" -eq 1 ]; then
-        printf '%s' "$submissions" | jq --arg cik "$CIK" --arg query "$NAME" --arg hits "$SEARCH_TOTAL" --argjson filings "$filings" --argjson covers "$covers" '
-            {query: (if $query == "" then null else $query end),
-             hits: (if $hits == "" then null else ($hits | tonumber) end),
-             cik: $cik, name, tickers,
-             formerNames: [.formerNames[] | {name, from: .from[0:10], to: .to[0:10]}],
-             filings: [$filings[] | . + ($covers.pages[.accession] // {})],
-             unread: $covers.unread}'
-        return 0
+        printf '%s\n' "$report"
+    else
+        print_report "$report"
     fi
-
-    printf 'CIK %s\n' "$CIK"
-    print_names "$submissions"
-    print_filings "$filings"
-    jq -cn --argjson filings "$filings" --argjson covers "$covers" '{filings: $filings, covers: $covers}' \
-        | { read -r doc; print_cover_pages "$doc"; }
 }
 
 main "$@"

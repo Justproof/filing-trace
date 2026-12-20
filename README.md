@@ -6,9 +6,18 @@ Find who is behind a company through public SEC EDGAR filings, from the command 
 
 It was written for [How to search SEC filings for a company](https://pcdrama.com/blog/how-to-search-sec-filings-for-a-company), which walks through the same searches by hand.
 
-## Status
+## What it does
 
-Version 0.4.0 finds a company's CIK from its name, prints its name history, lists its ownership filings, and reads the people on their cover pages. Item 3 and the signer check come in the next releases.
+From one company or person name, it:
+
+1. finds the CIK (the SEC's ID number for a filer) the search hits agree on;
+2. prints every name the filer has used, with dates;
+3. lists the ownership filings: Schedules 13D and 13G, Form D, Forms 3 and 4;
+4. reads each filing's cover pages: who reported, their citizenship or address, and their type or role;
+5. quotes Item 3, which says where the money came from;
+6. lists the names to search next, one command each;
+7. checks the name on your lease or contract with `--signer`;
+8. ends with three questions to ask in writing before you sign.
 
 ## Install
 
@@ -23,7 +32,7 @@ It needs `curl`, `jq` and `xmllint`. macOS ships `curl` and `xmllint`, and recen
 ## Run
 
 ```bash
-./filing-trace.sh --ua "Your Name you@example.com" "AirNet Technology"
+./filing-trace.sh --ua "Your Name you@example.com" --signer "Rui Du" "AirNet Technology"
 ```
 
 ```
@@ -34,18 +43,27 @@ TICKERS     YDKG
 FORMER      AIRNET TECHNOLOGY INC.  from 2019-05-28 to 2025-09-18
 FORMER      AIRMEDIA GROUP INC.  from 2007-10-19 to 2019-05-17
 FILINGS     59 ownership filings, newest first (1 only mention a former name)
-  2026-07-01  3             0001213900-26-074037  https://www.sec.gov/Archives/edgar/data/1413745/...
-  ...
   2022-04-07  SC 13D/A      0001104659-22-043384  https://www.sec.gov/Archives/edgar/data/1413745/...
   ...
 COVERS      25 filings read, 33 more over the --max cap (raise it with --max)
-  2026-04-16  3  0001425951-26-000003  https://www.sec.gov/Archives/edgar/data/1413745/...
-    GUO MAN  |  address CALIFORNIA (CA)  |  director, officer (Chief Financial Officer)
-  ...
   2022-04-07  SC 13D/A  0001104659-22-043384  https://www.sec.gov/Archives/edgar/data/1413745/...
     Unistar Group Holdings Limited  |  citizenship British Virgin Islands  |  CO  (from text, check the filing)
     Rui Du  |  citizenship People's Republic of China  |  IN  (from text, check the filing)
+    ITEM 3  ... On April 6, 2022, the Company entered into an investment agreement ...
+  ...
+SEARCH NEXT 19 names from the cover pages, one search each:
+  filing-trace.sh "Unistar Group Holdings Limited"    # CO
+  filing-trace.sh "Rui Du"    # IN
+  ...
+SIGNER      Rui Du
+  found on: 2022-04-07 SC 13D/A 0001104659-22-043384  https://www.sec.gov/Archives/edgar/data/1413745/...
+ASK IN WRITING BEFORE YOU SIGN
+  1. Who owns or controls Rui Du? For a company, ask for its members or shareholders; for a person, ask whom they sign for.
+  2. How is the signer related to Dan Shao, Herman Man Guo, Qing Xu, Zhichao Li? Each is named as an individual (type IN) on a cover page.
+  3. Where did the money in Item 3 come from, and does any of it pass to or from the signer?
 ```
+
+A run like this makes about 30 requests and takes 15 to 25 seconds.
 
 The name is searched as an exact phrase. The CIK printed is the filer most hits agree on; when two filers tie, the script lists both and stops, so pick one and run again with `--cik`. A name with no hits gets "EDGAR has nothing under this name", which is a normal answer for a private LLC: search the people behind it instead.
 
@@ -58,6 +76,12 @@ Under `COVERS`, each person is listed in the order the filing gives them:
 - **Form D** shows each related person, their relationships, and their address.
 
 Structured filings (the `SCHEDULE 13D` and `13G` forms used since December 2024, Form D, Forms 3 and 4) are read field by field, and their country codes are turned into names from the SEC's code list in `data/country-codes.tsv`. Older 13Ds and 13Gs are HTML, so the script reads the text after each cover-page label and marks those lines `(from text, check the filing)`. Open the filing before you rely on one.
+
+`SEARCH NEXT` lists each person and company from the cover pages once, in the order found, leaving out the company itself. The script never runs those searches for you; pick the ones that matter and run them yourself.
+
+`--signer` compares the name on your lease or contract with every name found, ignoring case, punctuation, word order and endings like Ltd, Inc. and LLC. "Man Guo" matches "GUO MAN". A match tells you which filing names the signer; "not in these filings" is common for a private LLC and is the reason to send the three questions.
+
+`--json` prints all of it as one object: `cik`, `name`, `formerNames`, `filings` (each with `persons` and `item3`), `unread`, `search_next`, `signer` and `questions`.
 
 Add `--json` for one JSON object instead. `--help` lists every option.
 

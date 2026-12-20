@@ -37,3 +37,4 @@ bcd3eeaeb0152de8dde22eff08be974f1e5ce51d280b929d296b2f8179768837	https://www.sec
 7ff8b6ca864e75882a10bb11cefe06d5b8d19defec6e6e898f91eb346f3a32d9	https://www.sec.gov/Archives/edgar/data/7/000208797226000004/primary_doc.xml	real body of Form D accession 0002087972-26-000004, filed under a synthetic CIK path
 23baf2f205a26aa2c47cc6944c60c958426f1e7eb2bec9ff5d67b88597235edf	https://www.sec.gov/Archives/edgar/data/9/000000000924000001/a.htm	synthetic: minimal old-style 13D cover page
 8e40b710bb1e9cbc01b03f9f0da31a13e7d23a77d30e7c8006cb6d39a71f05ad	https://www.sec.gov/Archives/edgar/data/9/000000000910000001/primary_doc.xml	synthetic: minimal Form D
+763b1aaebde0c82c5a23b23e5d755dc10ed69448179a885510ab5a87cbe49550	https://data.sec.gov/submissions/CIK0000000429.json	synthetic: the SEC answers 429 (status file, no body)
