@@ -8,7 +8,7 @@ It was written for [How to search SEC filings for a company](https://pcdrama.com
 
 ## Status
 
-Version 0.3.0 finds a company's CIK from its name, prints its name history, and lists its ownership filings. The cover pages and the signer check come in the next releases.
+Version 0.4.0 finds a company's CIK from its name, prints its name history, lists its ownership filings, and reads the people on their cover pages. Item 3 and the signer check come in the next releases.
 
 ## Install
 
@@ -38,11 +38,26 @@ FILINGS     59 ownership filings, newest first (1 only mention a former name)
   ...
   2022-04-07  SC 13D/A      0001104659-22-043384  https://www.sec.gov/Archives/edgar/data/1413745/...
   ...
+COVERS      25 filings read, 33 more over the --max cap (raise it with --max)
+  2026-04-16  3  0001425951-26-000003  https://www.sec.gov/Archives/edgar/data/1413745/...
+    GUO MAN  |  address CALIFORNIA (CA)  |  director, officer (Chief Financial Officer)
+  ...
+  2022-04-07  SC 13D/A  0001104659-22-043384  https://www.sec.gov/Archives/edgar/data/1413745/...
+    Unistar Group Holdings Limited  |  citizenship British Virgin Islands  |  CO  (from text, check the filing)
+    Rui Du  |  citizenship People's Republic of China  |  IN  (from text, check the filing)
 ```
 
 The name is searched as an exact phrase. The CIK printed is the filer most hits agree on; when two filers tie, the script lists both and stops, so pick one and run again with `--cik`. A name with no hits gets "EDGAR has nothing under this name", which is a normal answer for a private LLC: search the people behind it instead.
 
 The filing list keeps the forms that make a person put a name on the record: Schedules 13D and 13G (the old `SC 13D` names and the structured `SCHEDULE 13D` names used since December 2024), Form D, and Forms 3 and 4. It comes from the company's filing list, plus one full-text search per former name inside the dates it was used. A filing marked `mentions` names the company under an old name but was filed about someone else; its link goes to that filer. `--all` also reads older pages of the filing list for companies with long histories.
+
+Under `COVERS`, each person is listed in the order the filing gives them:
+
+- **Schedules 13D and 13G** show each reporting person's citizenship or place of organization (row 6) and type (row 14). `IN` is an individual; `CO`, `OO` and the like are entities. When a holding company and a person report the same stake, the `IN` line is the person behind it.
+- **Forms 3 and 4** show the insider, their relationship to the company, and their address, which is not a citizenship.
+- **Form D** shows each related person, their relationships, and their address.
+
+Structured filings (the `SCHEDULE 13D` and `13G` forms used since December 2024, Form D, Forms 3 and 4) are read field by field, and their country codes are turned into names from the SEC's code list in `data/country-codes.tsv`. Older 13Ds and 13Gs are HTML, so the script reads the text after each cover-page label and marks those lines `(from text, check the filing)`. Open the filing before you rely on one.
 
 Add `--json` for one JSON object instead. `--help` lists every option.
 

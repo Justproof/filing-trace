@@ -13,7 +13,7 @@
 
 set -euo pipefail
 
-VERSION="0.3.0"
+VERSION="0.4.0"
 PAUSE_SECONDS="0.15"
 MAX_DOCUMENTS=25
 FAIR_ACCESS_URL="https://www.sec.gov/os/accessing-edgar-data"
@@ -231,6 +231,199 @@ print_filings() {
                + (if .source == "mention" then "  mentions \(.mentions)" else "" end))'
 }
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+COUNTRY_CODES="$SCRIPT_DIR/data/country-codes.tsv"
+
+# Turns an EDGAR state or country code into its name, keeping the code: "Z4" prints
+# "CANADA (Federal Level) (Z4)". An unknown code prints as itself.
+country_name() {
+    local code="$1" name=""
+    [ -n "$code" ] || return 0
+    if [ -f "$COUNTRY_CODES" ]; then
+        name=$(awk -F'\t' -v c="$code" '$1 == c { print $2; exit }' "$COUNTRY_CODES")
+    fi
+    if [ -n "$name" ]; then printf '%s (%s)' "$name" "$code"; else printf '%s' "$code"; fi
+}
+
+# Each parser reads one saved document and prints one line per person:
+# name<TAB>place<TAB>type or relationship<TAB>source ("xml" or "text")<TAB>what the place is
+# ("citizenship" on a 13D or 13G cover page, "address" on Forms 3, 4 and D).
+
+xml_value() {
+    xmllint --xpath "string($2)" "$1" 2>/dev/null || true
+}
+
+# XML flags are "1" in some filings and "true" in others.
+is_set() {
+    case "$1" in 1|true|TRUE|True) return 0 ;; *) return 1 ;; esac
+}
+
+parse_schedule_xml() {
+    local file="$1" count i base code
+    count=$(xml_value "$file" "count(//*[local-name()='reportingPersonInfo'])")
+    i=1
+    while [ "$i" -le "${count:-0}" ]; do
+        base="(//*[local-name()='reportingPersonInfo'])[$i]"
+        code=$(xml_value "$file" "$base/*[local-name()='citizenshipOrOrganization']")
+        printf '%s\t%s\t%s\txml' \
+            "$(xml_value "$file" "$base/*[local-name()='reportingPersonName']")" \
+            "$(country_name "$code")" \
+            "$(xml_value "$file" "$base/*[local-name()='typeOfReportingPerson']")"
+        printf '\tcitizenship\n'
+        i=$((i + 1))
+    done
+}
+
+parse_ownership_xml() {
+    local file="$1" count i base country roles title other
+    count=$(xml_value "$file" "count(//*[local-name()='reportingOwner'])")
+    i=1
+    while [ "$i" -le "${count:-0}" ]; do
+        base="(//*[local-name()='reportingOwner'])[$i]"
+        country=$(xml_value "$file" "$base//*[local-name()='rptOwnerStateDescription']")
+        if [ -z "$country" ]; then
+            country=$(country_name "$(xml_value "$file" "$base//*[local-name()='rptOwnerState']")")
+        fi
+        roles=""
+        is_set "$(xml_value "$file" "$base//*[local-name()='isDirector']")" && roles="${roles}director, "
+        if is_set "$(xml_value "$file" "$base//*[local-name()='isOfficer']")"; then
+            title=$(xml_value "$file" "$base//*[local-name()='officerTitle']")
+            roles="${roles}officer${title:+ ($title)}, "
+        fi
+        is_set "$(xml_value "$file" "$base//*[local-name()='isTenPercentOwner']")" && roles="${roles}10% owner, "
+        if is_set "$(xml_value "$file" "$base//*[local-name()='isOther']")"; then
+            other=$(xml_value "$file" "$base//*[local-name()='otherText']")
+            roles="${roles}${other:-other}, "
+        fi
+        printf '%s\t%s\t%s\txml\taddress\n' \
+            "$(xml_value "$file" "$base//*[local-name()='rptOwnerName']")" \
+            "$country" "${roles%, }"
+        i=$((i + 1))
+    done
+}
+
+parse_form_d_xml() {
+    local file="$1" count i base first last name relations
+    count=$(xml_value "$file" "count(//*[local-name()='relatedPersonInfo'])")
+    i=1
+    while [ "$i" -le "${count:-0}" ]; do
+        base="(//*[local-name()='relatedPersonInfo'])[$i]"
+        first=$(xml_value "$file" "$base//*[local-name()='firstName']")
+        last=$(xml_value "$file" "$base//*[local-name()='lastName']")
+        case "$first" in N/A|n/a|NA) first="" ;; esac
+        name="${first:+$first }$last"
+        relations=$(xmllint --xpath "$base//*[local-name()='relationship']/text()" "$file" 2>/dev/null | paste -sd ',' - | sed 's/,/, /g')
+        printf '%s\t%s\t%s\txml\taddress\n' "$name" \
+            "$(country_name "$(xml_value "$file" "$base//*[local-name()='stateOrCountry']")")" \
+            "$relations"
+        i=$((i + 1))
+    done
+}
+
+# Old HTML and text 13Ds and 13Gs: strip the tags, then read the text after each
+# cover-page label up to the next row's label. These values are marked "text".
+parse_schedule_html() {
+    local file="$1" nbsp rsquo
+    nbsp=$(printf '\302\240')
+    rsquo=$(printf '\342\200\231')
+    sed -e 's/<[^>]*>/ /g' \
+        -e 's/&nbsp;/ /g; s/&#160;/ /g; s/&#xa0;/ /g; s/&#xA0;/ /g' \
+        -e "s/&#8217;/'/g; s/&rsquo;/'/g; s/&#146;/'/g; s/$rsquo/'/g" \
+        -e 's/&amp;/\&/g; s/&#38;/\&/g' \
+        -e "s/$nbsp/ /g" "$file" \
+    | tr '\r\n\t' '   ' | tr -s ' ' \
+    | awk '
+        function clean(v) {
+            gsub(/^[ .:;,0-9]+/, "", v)
+            gsub(/[ .:;,(]+$/, "", v)
+            gsub(/ [0-9]+$/, "", v)
+            gsub(/ *\([0-9]+\)$/, "", v)
+            gsub(/^ +| +$/, "", v)
+            return v
+        }
+        function cut(text, low, from, label,   at) {
+            at = index(substr(low, from), label)
+            return at ? from + at - 1 : 0
+        }
+        {
+            text = $0
+            low = tolower(text)
+            pos = 1
+            while (match(substr(low, pos), /names? of reporting persons?/)) {
+                start = pos + RSTART - 1 + RLENGTH
+                stop = cut(text, low, start, "check the appropriate box")
+                if (!stop) break
+                name = substr(text, start, stop - start)
+                lname = tolower(name)
+                at = index(lname, "(entities only)")
+                if (at) name = substr(name, at + 15)
+                cstart = cut(text, low, stop, "citizenship or place of organization")
+                if (!cstart) break
+                cstart += length("citizenship or place of organization")
+                cstop = cut(text, low, cstart, "number of shares")
+                if (!cstop) cstop = cstart + 80
+                country = substr(text, cstart, cstop - cstart)
+                tstart = cut(text, low, cstop, "type of reporting person")
+                if (!tstart) break
+                rest = substr(text, tstart + 24, 60)
+                gsub(/\([^)]*\)/, " ", rest)
+                kind = ""
+                if (match(rest, /[A-Z][A-Z]/)) kind = substr(rest, RSTART, RLENGTH)
+                printf "%s\t%s\t%s\ttext\tcitizenship\n", clean(name), clean(country), kind
+                pos = tstart + 24
+            }
+        }'
+}
+
+# Reads the cover pages of up to MAX_DOCUMENTS filings from the list (never the
+# filings that only mention a former name) and prints them as one JSON object keyed
+# by accession number, plus the count of filings left unread over the cap.
+read_cover_pages() {
+    local cik="$1" filings="$2"
+    local result='{}' docs_read=0 unread=0 row form accession document url tmp lines persons
+    while IFS="$(printf '\t')" read -r form accession document; do
+        [ -n "$accession" ] || continue
+        if [ "$docs_read" -ge "$MAX_DOCUMENTS" ]; then
+            unread=$((unread + 1))
+            continue
+        fi
+        document="${document#xsl*/}"
+        [ -n "$document" ] && [ "$document" != "null" ] || continue
+        url="https://www.sec.gov/Archives/edgar/data/$((10#$cik))/$(printf '%s' "$accession" | tr -d '-')/${document}"
+        tmp=$(mktemp)
+        edgar_get "$url" >"$tmp"
+        docs_read=$((docs_read + 1))
+        case "$form" in
+            "SCHEDULE 13D"*|"SCHEDULE 13G"*) lines=$(parse_schedule_xml "$tmp") ;;
+            D|D/A) lines=$(parse_form_d_xml "$tmp") ;;
+            3|4) lines=$(parse_ownership_xml "$tmp") ;;
+            *) lines=$(parse_schedule_html "$tmp") ;;
+        esac
+        rm -f "$tmp"
+        persons=$(printf '%s\n' "$lines" | jq -Rnc --arg url "$url" '
+            [inputs | select(length > 0) | split("\t")
+             | {name: .[0], place: .[1], place_is: .[4], type: .[2], from_text: (.[3] == "text")}]
+            | reduce .[] as $p ([]; if any(.[]; . == $p) then . else . + [$p] end)
+            | {document: $url, persons: .}' 2>/dev/null \
+            || printf '{"document":"%s","persons":[]}' "$url")
+        result=$(jq -cn --argjson r "$result" --arg a "$accession" --argjson p "$persons" '$r + {($a): $p}')
+    done <<EOF
+$(printf '%s' "$filings" | jq -r '.[] | select(.source == "list") | [.form, .accession, (.document // "null")] | @tsv')
+EOF
+    jq -cn --argjson pages "$result" --argjson unread "$unread" '{pages: $pages, unread: $unread}'
+}
+
+print_cover_pages() {
+    printf '%s' "$1" | jq -r '
+        .covers.pages as $pages
+        | ([.filings[] | select($pages[.accession]) | . + $pages[.accession]]) as $read
+        | "COVERS      \($read | length) filings read" + (if .covers.unread > 0 then ", \(.covers.unread) more over the --max cap (raise it with --max)" else "" end),
+          ($read[] | "  \(.date)  \(.form)  \(.accession)  \(.document)",
+             (if (.persons | length) == 0 then "    (no names found; open the filing)"
+              else (.persons[] | "    \(.name)  |  \(.place_is) \(if .place == "" then "?" else .place end)  |  \(if .type == "" then "?" else .type end)"
+                                  + (if .from_text then "  (from text, check the filing)" else "" end)) end))'
+}
+
 # Searches EDGAR full-text search for the exact name and sets CIK to the filer the
 # hits agree on: the most frequent first CIK across the hits read. A tie stops the
 # run (exit 3), because guessing would trace the wrong company.
@@ -286,23 +479,27 @@ main() {
         fi
     fi
 
-    local submissions filings
+    local submissions filings covers
     submissions=$(edgar_get "https://data.sec.gov/submissions/CIK${CIK}.json")
     filings=$(list_filings "$CIK" "$submissions")
+    covers=$(read_cover_pages "$CIK" "$filings")
 
     if [ "$JSON" -eq 1 ]; then
-        printf '%s' "$submissions" | jq --arg cik "$CIK" --arg query "$NAME" --arg hits "$SEARCH_TOTAL" --argjson filings "$filings" '
+        printf '%s' "$submissions" | jq --arg cik "$CIK" --arg query "$NAME" --arg hits "$SEARCH_TOTAL" --argjson filings "$filings" --argjson covers "$covers" '
             {query: (if $query == "" then null else $query end),
              hits: (if $hits == "" then null else ($hits | tonumber) end),
              cik: $cik, name, tickers,
              formerNames: [.formerNames[] | {name, from: .from[0:10], to: .to[0:10]}],
-             filings: $filings}'
+             filings: [$filings[] | . + ($covers.pages[.accession] // {})],
+             unread: $covers.unread}'
         return 0
     fi
 
     printf 'CIK %s\n' "$CIK"
     print_names "$submissions"
     print_filings "$filings"
+    jq -cn --argjson filings "$filings" --argjson covers "$covers" '{filings: $filings, covers: $covers}' \
+        | { read -r doc; print_cover_pages "$doc"; }
 }
 
 main "$@"

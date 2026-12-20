@@ -103,6 +103,40 @@ contains "without --all, the recent list only" "FILINGS     1 ownership filings"
 out=$("$SCRIPT" --ua "Test test@example.com" --cik 9 --all)
 contains "with --all, older pages too" "FILINGS     2 ownership filings" "$out"
 contains "the older Form D is listed" "2010-05-05  D             0000000009-10-000001" "$out"
+contains "the I.R.S. line is skipped" "    Example Holdings Ltd.  |  citizenship Cayman Islands  |  CO  (from text, check the filing)" "$out"
+contains "Form D lists every relationship" "    Jane Example  |  address TEXAS (TX)  |  Executive Officer, Director" "$out"
+
+# US-006: old HTML cover pages, in cover-page order, marked as read from text.
+out=$("$SCRIPT" --ua "Test test@example.com" --cik 0001413745)
+contains "the cap is reported" "COVERS      25 filings read, 33 more over the --max cap (raise it with --max)" "$out"
+contains "Unistar's first cover page" "    Unistar Group Holdings Limited  |  citizenship British Virgin Islands  |  CO  (from text, check the filing)
+    Rui Du  |  citizenship People's Republic of China  |  IN  (from text, check the filing)" "$out"
+contains "Northern Shore's two cover pages" "    Northern Shore Group Limited  |  citizenship British Virgin Islands  |  CO  (from text, check the filing)
+    Zhichao Li  |  citizenship People's Republic of China  |  IN  (from text, check the filing)" "$out"
+case "$out" in *"Zhichao Li (2)"*) check "footnote marks are stripped" "no (2)" "found (2)" ;; *) check "footnote marks are stripped" yes yes ;; esac
+
+# US-005: Forms 3 and 4, with the relationship and the address.
+contains "a Form 3 officer" "    GUO MAN  |  address CALIFORNIA (CA)  |  director, officer (Chief Financial Officer)" "$out"
+contains "a Form 3 foreign address" "    Hon Siong Lin  |  address MALAYSIA  |  director" "$out"
+
+# US-005: a structured 13D, with the country code turned into its name.
+out=$("$SCRIPT" --ua "Test test@example.com" --cik 8)
+contains "structured 13D person" "    Canada Pension Plan Investment Board  |  citizenship CANADA (Federal Level) (Z4)  |  CO" "$out"
+contains "structured 13D second person" "    CPP Investment Board PMI-2 Inc.  |  citizenship CANADA (Federal Level) (Z4)  |  CO" "$out"
+case "$out" in *"from text"*) check "structured values are not marked as text" no yes ;; *) check "structured values are not marked as text" yes yes ;; esac
+
+# US-005: Form D related persons.
+out=$("$SCRIPT" --ua "Test test@example.com" --cik 7)
+contains "Form D related person" "    Inland Private Capital Corporation  |  address ILLINOIS (IL)  |  Executive Officer" "$out"
+
+# US-009 (partial): --max lowers the cap.
+out=$("$SCRIPT" --ua "Test test@example.com" --cik 0001413745 --max 2)
+contains "--max 2 reads two" "COVERS      2 filings read, 56 more over the --max cap" "$out"
+
+# --json carries the persons in order.
+out=$("$SCRIPT" --ua "Test test@example.com" --cik 0001413745 --json)
+check "--json persons in cover-page order" "Unistar Group Holdings Limited,Rui Du" "$(printf '%s' "$out" | jq -r '.filings[] | select(.accession == "0001104659-22-043384") | [.persons[].name] | join(",")')"
+check "--json unread count" 33 "$(printf '%s' "$out" | jq '.unread')"
 
 # Bad input.
 "$SCRIPT" --ua "Test test@example.com" --cik 14x >/dev/null 2>&1
