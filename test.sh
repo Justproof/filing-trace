@@ -147,6 +147,7 @@ contains "search next keeps cover-page order" '  filing-trace.sh "Unistar Group 
 case "$out" in *'filing-trace.sh "Yueda Digital Holding"'*) check "the company itself is not a next search" no yes ;; *) check "the company itself is not a next search" yes yes ;; esac
 case "$out" in *"13-1957714"*) check "tax ID numbers are stripped from names" no yes ;; *) check "tax ID numbers are stripped from names" yes yes ;; esac
 case "$out" in *"&ldquo;"*|*"&rdquo;"*) check "quote entities are decoded" no yes ;; *) check "quote entities are decoded" yes yes ;; esac
+contains "quoted terms lose the spaces from stripped tags" '(the "Founder")' "$out"
 contains "the questions" "ASK IN WRITING BEFORE YOU SIGN
   1. Who owns or controls the company that signs?" "$out"
 contains "question 2 names the individuals" "How is the signer related to Dan Shao, Herman Man Guo, Qing Xu, Rui Du, Zhichao Li?" "$out"

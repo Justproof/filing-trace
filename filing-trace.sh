@@ -13,7 +13,7 @@
 
 set -euo pipefail
 
-VERSION="1.0.0"
+VERSION="1.0.1"
 PAUSE_SECONDS="0.15"
 MAX_DOCUMENTS=25
 FAIR_ACCESS_URL="https://www.sec.gov/os/accessing-edgar-data"
@@ -396,7 +396,7 @@ item3_text() {
                     print substr($0, start, stop - 1)
                 }') ;;
     esac
-    text=$(printf '%s' "$text" | tr -s ' \n\t' '   ' | sed -e 's/^[ .:]*//' -e 's/ *$//')
+    text=$(printf '%s' "$text" | tr -s ' \n\t' '   ' | sed -E -e 's/^[ .:]*//' -e 's/ *$//' -e 's/" ([^"]{1,80}) "/"\1"/g')
     case "$text" in
         [Ss]ource\ and\ [Aa]mount*) text=$(printf '%s' "$text" | sed -E 's/^[Ss]ource and [Aa]mount of [Ff]unds( or [Oo]ther [Cc]onsideration)?[ .:]*//') ;;
     esac
