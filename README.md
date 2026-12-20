@@ -8,7 +8,7 @@ It was written for [How to search SEC filings for a company](https://pcdrama.com
 
 ## Status
 
-Version 0.2.0 finds a company's CIK from its name and prints its name history. The ownership filings, the cover pages and the signer check come in the next releases.
+Version 0.3.0 finds a company's CIK from its name, prints its name history, and lists its ownership filings. The cover pages and the signer check come in the next releases.
 
 ## Install
 
@@ -33,9 +33,16 @@ NAME        Yueda Digital Holding
 TICKERS     YDKG
 FORMER      AIRNET TECHNOLOGY INC.  from 2019-05-28 to 2025-09-18
 FORMER      AIRMEDIA GROUP INC.  from 2007-10-19 to 2019-05-17
+FILINGS     59 ownership filings, newest first (1 only mention a former name)
+  2026-07-01  3             0001213900-26-074037  https://www.sec.gov/Archives/edgar/data/1413745/...
+  ...
+  2022-04-07  SC 13D/A      0001104659-22-043384  https://www.sec.gov/Archives/edgar/data/1413745/...
+  ...
 ```
 
 The name is searched as an exact phrase. The CIK printed is the filer most hits agree on; when two filers tie, the script lists both and stops, so pick one and run again with `--cik`. A name with no hits gets "EDGAR has nothing under this name", which is a normal answer for a private LLC: search the people behind it instead.
+
+The filing list keeps the forms that make a person put a name on the record: Schedules 13D and 13G (the old `SC 13D` names and the structured `SCHEDULE 13D` names used since December 2024), Form D, and Forms 3 and 4. It comes from the company's filing list, plus one full-text search per former name inside the dates it was used. A filing marked `mentions` names the company under an old name but was filed about someone else; its link goes to that filer. `--all` also reads older pages of the filing list for companies with long histories.
 
 Add `--json` for one JSON object instead. `--help` lists every option.
 
@@ -55,7 +62,7 @@ The name search uses `efts.sec.gov`, the endpoint behind [EDGAR full-text search
 ./test.sh
 ```
 
-The tests run offline from saved responses in `tests/fixtures`. `tests/record.sh` saves a new one:
+The tests run offline from saved responses in `tests/fixtures` (`INDEX.tsv` lists each one's URL; rows marked `synthetic` were written by hand to test an edge case). `tests/record.sh` saves a new one, and `EDGAR_RECORD=tests/fixtures` saves every response from a live run:
 
 ```bash
 SEC_UA="Your Name you@example.com" tests/record.sh https://data.sec.gov/submissions/CIK0001413745.json

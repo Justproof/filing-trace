@@ -1,7 +1,11 @@
-c447d1008bc9d7c43e9b0aedd96ae4e8e28587e69ad28ffc74f2e66fd6220b31	https://data.sec.gov/submissions/CIK0001413745.json
+03b65025aed28fad1a9996e3173fcdcb6401468f581628fd038fce30eaf1818d	https://efts.sec.gov/LATEST/search-index?q=%22AIRMEDIA%20GROUP%20INC.%22&forms=SC%2013D%2CSC%2013D%2FA%2CSC%2013G%2CSC%2013G%2FA%2CSCHEDULE%2013D%2CSCHEDULE%2013D%2FA%2CSCHEDULE%2013G%2CSCHEDULE%2013G%2FA%2CD%2CD%2FA%2C3%2C4&dateRange=custom&startdt=2007-10-19&enddt=2019-05-17
+650edc464f73c4c0a32dc9666b067d9b558e8b3e18304ddf88b5fc2cc5c27588	https://efts.sec.gov/LATEST/search-index?q=%22AIRNET%20TECHNOLOGY%20INC.%22&forms=SC%2013D%2CSC%2013D%2FA%2CSC%2013G%2CSC%2013G%2FA%2CSCHEDULE%2013D%2CSCHEDULE%2013D%2FA%2CSCHEDULE%2013G%2CSCHEDULE%2013G%2FA%2CD%2CD%2FA%2C3%2C4&dateRange=custom&startdt=2019-05-28&enddt=2025-09-18
 71d7da0581b1ef49836a6e49cc500b3c4fa61353f2ddff2492695af97a2e9577	https://efts.sec.gov/LATEST/search-index?q=%22AirNet%20Technology%22
-e97ac7499f49cfdc6645a87a3b29b9da4dcca242add4580a8ffad7637e7ae35c	https://efts.sec.gov/LATEST/search-index?q=%22Mars%20Data%20Tech%22
+b1d7f186db49528f75385c354006b1b72a9d40d2823e044e43e7d530a7522f24	https://efts.sec.gov/LATEST/search-index?q=%22Tie%20Example%22	synthetic: two CIKs tied
+b499329b65c4a5000f562eb7ae31f42bf5e3f8e1140d2767a441df925edc3b6e	https://www.sec.gov/Archives/edgar/data/1283718/000110465925056863/primary_doc.xml
 b5aa5169b94b1b0f00e2c5079b5af721bb3115187266108d733326ab712a20b3	https://www.sec.gov/Archives/edgar/data/1841215/000110465922043384/tm2212153d1_sc13da.htm
 c1dea45ed0709925f9736b586a28ed894fb8c1832ef665aae1f356e5b221719d	https://www.sec.gov/Archives/edgar/data/1845934/000110465922043388/tm2212152d1_sc13da.htm
-b499329b65c4a5000f562eb7ae31f42bf5e3f8e1140d2767a441df925edc3b6e	https://www.sec.gov/Archives/edgar/data/1283718/000110465925056863/primary_doc.xml
-b1d7f186db49528f75385c354006b1b72a9d40d2823e044e43e7d530a7522f24	https://efts.sec.gov/LATEST/search-index?q=%22Tie%20Example%22	synthetic: two CIKs tied
+c447d1008bc9d7c43e9b0aedd96ae4e8e28587e69ad28ffc74f2e66fd6220b31	https://data.sec.gov/submissions/CIK0001413745.json
+e97ac7499f49cfdc6645a87a3b29b9da4dcca242add4580a8ffad7637e7ae35c	https://efts.sec.gov/LATEST/search-index?q=%22Mars%20Data%20Tech%22
+a2bb188a94bcb867f26a71784a877dca423ec2f31488c52a1d6be55a9b8110e4	https://data.sec.gov/submissions/CIK0000000009.json	synthetic: company with an older page
+3cc4fe9943eee5e3791d03f0101993b71f3879c9f8356c3529357ca4d59a43b4	https://data.sec.gov/submissions/CIK0000000009-submissions-001.json	synthetic: older submissions page

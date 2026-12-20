@@ -13,7 +13,7 @@
 
 set -euo pipefail
 
-VERSION="0.2.0"
+VERSION="0.3.0"
 PAUSE_SECONDS="0.15"
 MAX_DOCUMENTS=25
 FAIR_ACCESS_URL="https://www.sec.gov/os/accessing-edgar-data"
@@ -120,7 +120,8 @@ url_hash() {
 
 # Every EDGAR request goes through here: the User-Agent, the pause, and the stop on
 # 403 or 429. With EDGAR_FIXTURES set, it reads saved responses instead of the
-# network, so the tests run offline.
+# network, so the tests run offline. With EDGAR_RECORD set to a folder, a live run
+# also saves each response there, under the same key, to become a fixture.
 edgar_get() {
     local url="$1"
     if [ -n "${EDGAR_FIXTURES:-}" ]; then
@@ -142,30 +143,92 @@ edgar_get() {
     }
     sleep "$PAUSE_SECONDS"
     case "$status" in
-        200) cat "$body"; rm -f "$body" ;;
+        200)
+            if [ -n "${EDGAR_RECORD:-}" ]; then
+                local key
+                key=$(url_hash "$url")
+                mkdir -p "$EDGAR_RECORD"
+                cp "$body" "$EDGAR_RECORD/$key.body"
+                printf '%s\t%s\n' "$key" "$url" >>"$EDGAR_RECORD/INDEX.tsv"
+            fi
+            cat "$body"
+            rm -f "$body"
+            ;;
         403|429) rm -f "$body"; die 4 "the SEC answered $status for $url. Slow down and check your User-Agent: $FAIR_ACCESS_URL" ;;
         *) rm -f "$body"; die 4 "the SEC answered $status for $url" ;;
     esac
 }
 
-# Prints the current name, tickers and every former name with its dates.
-print_names() {
-    local cik="$1"
-    local json
-    json=$(edgar_get "https://data.sec.gov/submissions/CIK${cik}.json")
-    if [ "$JSON" -eq 1 ]; then
-        printf '%s' "$json" | jq --arg cik "$cik" --arg query "$NAME" --arg hits "$SEARCH_TOTAL" '
-            {query: (if $query == "" then null else $query end),
-             hits: (if $hits == "" then null else ($hits | tonumber) end),
-             cik: $cik, name, tickers,
-             formerNames: [.formerNames[] | {name, from: .from[0:10], to: .to[0:10]}]}'
-        return 0
+# The forms that make a person put a name on the record: Schedules 13D and 13G (old
+# HTML "SC" names and the structured names used since December 2024), Form D, and
+# Forms 3 and 4.
+OWNERSHIP_FORMS_RE='^(SC 13[DG]|SCHEDULE 13[DG])(/A)?$|^D(/A)?$|^[34]$'
+OWNERSHIP_FORMS="SC 13D,SC 13D/A,SC 13G,SC 13G/A,SCHEDULE 13D,SCHEDULE 13D/A,SCHEDULE 13G,SCHEDULE 13G/A,D,D/A,3,4"
+
+# Reads one submissions page (the "recent" block or an older page from files[], which
+# share the same parallel arrays) and prints its ownership filings as a JSON array.
+ownership_rows() {
+    jq -c --arg re "$OWNERSHIP_FORMS_RE" '
+        . as $r
+        | [range(0; $r.form | length)
+           | select($r.form[.] | test($re))
+           | {date: $r.filingDate[.], form: $r.form[.], accession: $r.accessionNumber[.],
+              document: $r.primaryDocument[.], source: "list", path_cik: null}]'
+}
+
+# Prints every ownership filing tied to the CIK as one JSON array, newest first:
+# the filing list from the submissions record (older pages too with --all), plus
+# filings that only mention a former name, found by one full-text search per
+# former name inside the dates it was used.
+list_filings() {
+    local cik="$1" submissions="$2"
+    local rows page_name page former forms_q fname from to query hits
+    rows=$(printf '%s' "$submissions" | jq -c '.filings.recent' | ownership_rows)
+
+    if [ "$ALL" -eq 1 ]; then
+        for page_name in $(printf '%s' "$submissions" | jq -r '.filings.files[].name'); do
+            page=$(edgar_get "https://data.sec.gov/submissions/${page_name}" | ownership_rows)
+            rows=$(jq -cn --argjson a "$rows" --argjson b "$page" '$a + $b')
+        done
     fi
-    printf 'CIK %s\n' "$cik"
-    printf '%s' "$json" | jq -r '
+
+    forms_q=$(jq -rn --arg f "$OWNERSHIP_FORMS" '$f | @uri')
+    former=$(printf '%s' "$submissions" | jq -r '.formerNames[] | [.name, .from[0:10], .to[0:10]] | @tsv')
+    while IFS="$(printf '\t')" read -r fname from to; do
+        [ -n "$fname" ] || continue
+        query=$(jq -rn --arg q "\"$fname\"" '$q | @uri')
+        hits=$(edgar_get "https://efts.sec.gov/LATEST/search-index?q=${query}&forms=${forms_q}&dateRange=custom&startdt=${from}&enddt=${to}" \
+            | jq -c --arg cik "$cik" --arg name "$fname" '
+                [.hits.hits[]._source
+                 | {date: .file_date, form, accession: .adsh, document: null,
+                    source: (if (.ciks | index($cik)) then "list" else "mention" end),
+                    path_cik: (if (.ciks | index($cik)) then $cik else .ciks[0] end),
+                    mentions: $name}]')
+        rows=$(jq -cn --argjson a "$rows" --argjson b "$hits" '$a + $b')
+    done <<EOF
+$former
+EOF
+
+    printf '%s' "$rows" | jq -c --arg cik "$((10#$cik))" '
+        group_by(.accession)
+        | map(sort_by(.source == "mention") | .[0])
+        | map(. + {index: "https://www.sec.gov/Archives/edgar/data/\((.path_cik // $cik) | tonumber)/\(.accession | gsub("-"; ""))/\(.accession)-index.html"})
+        | sort_by(.date) | reverse'
+}
+
+print_names() {
+    printf '%s' "$1" | jq -r '
         "NAME        \(.name)",
         "TICKERS     \(.tickers | join(", ") | if . == "" then "none" else . end)",
         (.formerNames[] | "FORMER      \(.name)  from \(.from[0:10]) to \(.to[0:10])")'
+}
+
+print_filings() {
+    printf '%s' "$1" | jq -r '
+        "FILINGS     \(length) ownership filings, newest first"
+        + (map(select(.source == "mention")) | length | if . > 0 then " (\(.) only mention a former name)" else "" end),
+        (.[] | "  \(.date)  \(.form | . + (" " * (14 - length)))\(.accession)  \(.index)"
+               + (if .source == "mention" then "  mentions \(.mentions)" else "" end))'
 }
 
 # Searches EDGAR full-text search for the exact name and sets CIK to the filer the
@@ -222,7 +285,24 @@ main() {
                 "$NAME" "$SEARCH_TOTAL" "$CIK" "$SEARCH_LEAD" "$SEARCH_READ"
         fi
     fi
-    print_names "$CIK"
+
+    local submissions filings
+    submissions=$(edgar_get "https://data.sec.gov/submissions/CIK${CIK}.json")
+    filings=$(list_filings "$CIK" "$submissions")
+
+    if [ "$JSON" -eq 1 ]; then
+        printf '%s' "$submissions" | jq --arg cik "$CIK" --arg query "$NAME" --arg hits "$SEARCH_TOTAL" --argjson filings "$filings" '
+            {query: (if $query == "" then null else $query end),
+             hits: (if $hits == "" then null else ($hits | tonumber) end),
+             cik: $cik, name, tickers,
+             formerNames: [.formerNames[] | {name, from: .from[0:10], to: .to[0:10]}],
+             filings: $filings}'
+        return 0
+    fi
+
+    printf 'CIK %s\n' "$CIK"
+    print_names "$submissions"
+    print_filings "$filings"
 }
 
 main "$@"

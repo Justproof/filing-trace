@@ -84,6 +84,26 @@ check "a tie exits 3" 3 "$?"
 contains "a tie lists the first CIK" "TIED        CIK 0000000001" "$out"
 contains "a tie lists the second CIK" "TIED        CIK 0000000002" "$out"
 
+# US-004: the ownership filings, newest first.
+: >"$LOG"
+out=$("$SCRIPT" --ua "Test test@example.com" --cik 0001413745)
+contains "filing count" "FILINGS     59 ownership filings, newest first (1 only mention a former name)" "$out"
+contains "Unistar 13D/A listed" "2022-04-07  SC 13D/A      0001104659-22-043384  https://www.sec.gov/Archives/edgar/data/1413745/000110465922043384/0001104659-22-043384-index.html" "$out"
+contains "Northern Shore 13D/A listed" "2022-04-07  SC 13D/A      0001104659-22-043388" "$out"
+check "newest first" "2026-07-01" "$(printf '%s\n' "$out" | grep -m1 -E '^  [0-9]{4}-' | awk '{print $1}')"
+contains "a mention links under its filer" "data/1353970/000121390019006394/0001213900-19-006394-index.html  mentions AIRMEDIA GROUP INC." "$out"
+contains "a former name is searched inside its dates" "q=%22AIRNET%20TECHNOLOGY%20INC.%22&forms=" "$(cut -f2 "$LOG")"
+contains "the search carries the start date" "startdt=2019-05-28&enddt=2025-09-18" "$(cut -f2 "$LOG")"
+out=$("$SCRIPT" --ua "Test test@example.com" --cik 0001413745 --json)
+check "--json carries 59 filings" 59 "$(printf '%s' "$out" | jq '.filings | length')"
+
+# US-004: older pages are read only with --all.
+out=$("$SCRIPT" --ua "Test test@example.com" --cik 9)
+contains "without --all, the recent list only" "FILINGS     1 ownership filings" "$out"
+out=$("$SCRIPT" --ua "Test test@example.com" --cik 9 --all)
+contains "with --all, older pages too" "FILINGS     2 ownership filings" "$out"
+contains "the older Form D is listed" "2010-05-05  D             0000000009-10-000001" "$out"
+
 # Bad input.
 "$SCRIPT" --ua "Test test@example.com" --cik 14x >/dev/null 2>&1
 check "non-digit CIK exits 2" 2 "$?"
