@@ -62,6 +62,28 @@ contains "AirMedia dates" "FORMER      AIRMEDIA GROUP INC.  from 2007-10-19 to 2
 out=$("$SCRIPT" --ua "Test test@example.com" --cik 0001413745 --json)
 check "--json carries the CIK" "0001413745" "$(printf '%s' "$out" | jq -r .cik)"
 
+# US-002: a name resolves to the CIK most hits agree on.
+: >"$LOG"
+out=$("$SCRIPT" --ua "Test test@example.com" "AirNet Technology")
+contains "name search finds AirNet's CIK" "CIK 0001413745 on 100 of the 100 read" "$out"
+contains "name search then prints the history" "NAME        Yueda Digital Holding" "$out"
+check "the name is quoted and encoded" "https://efts.sec.gov/LATEST/search-index?q=%22AirNet%20Technology%22" "$(cut -f2 "$LOG" | head -1)"
+
+# US-002: --json carries the query and hit count.
+out=$("$SCRIPT" --ua "Test test@example.com" --json "AirNet Technology")
+check "--json carries the query" "AirNet Technology 703" "$(printf '%s' "$out" | jq -r '"\(.query) \(.hits)"')"
+
+# US-002: zero hits says so and exits 0.
+out=$("$SCRIPT" --ua "Test test@example.com" "Mars Data Tech")
+check "zero hits exits 0" 0 "$?"
+contains "zero hits says EDGAR has nothing" "EDGAR has nothing under this name" "$out"
+
+# US-002: a tie stops the run.
+out=$("$SCRIPT" --ua "Test test@example.com" "Tie Example" 2>&1)
+check "a tie exits 3" 3 "$?"
+contains "a tie lists the first CIK" "TIED        CIK 0000000001" "$out"
+contains "a tie lists the second CIK" "TIED        CIK 0000000002" "$out"
+
 # Bad input.
 "$SCRIPT" --ua "Test test@example.com" --cik 14x >/dev/null 2>&1
 check "non-digit CIK exits 2" 2 "$?"

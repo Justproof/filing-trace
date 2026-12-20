@@ -13,7 +13,7 @@
 
 set -euo pipefail
 
-VERSION="0.1.0"
+VERSION="0.2.0"
 PAUSE_SECONDS="0.15"
 MAX_DOCUMENTS=25
 FAIR_ACCESS_URL="https://www.sec.gov/os/accessing-edgar-data"
@@ -154,7 +154,11 @@ print_names() {
     local json
     json=$(edgar_get "https://data.sec.gov/submissions/CIK${cik}.json")
     if [ "$JSON" -eq 1 ]; then
-        printf '%s' "$json" | jq --arg cik "$cik" '{cik: $cik, name, tickers, formerNames: [.formerNames[] | {name, from: .from[0:10], to: .to[0:10]}]}'
+        printf '%s' "$json" | jq --arg cik "$cik" --arg query "$NAME" --arg hits "$SEARCH_TOTAL" '
+            {query: (if $query == "" then null else $query end),
+             hits: (if $hits == "" then null else ($hits | tonumber) end),
+             cik: $cik, name, tickers,
+             formerNames: [.formerNames[] | {name, from: .from[0:10], to: .to[0:10]}]}'
         return 0
     fi
     printf 'CIK %s\n' "$cik"
@@ -164,12 +168,59 @@ print_names() {
         (.formerNames[] | "FORMER      \(.name)  from \(.from[0:10]) to \(.to[0:10])")'
 }
 
+# Searches EDGAR full-text search for the exact name and sets CIK to the filer the
+# hits agree on: the most frequent first CIK across the hits read. A tie stops the
+# run (exit 3), because guessing would trace the wrong company.
+find_cik() {
+    local query json total read counts top second
+    query=$(jq -rn --arg q "\"$NAME\"" '$q | @uri')
+    json=$(edgar_get "https://efts.sec.gov/LATEST/search-index?q=${query}")
+    total=$(printf '%s' "$json" | jq -r '.hits.total.value // 0')
+
+    if [ "$total" -eq 0 ]; then
+        if [ "$JSON" -eq 1 ]; then
+            jq -n --arg name "$NAME" '{query: $name, hits: 0, cik: null}'
+        else
+            printf 'SEARCH      "%s": 0 hits\n' "$NAME"
+            printf 'EDGAR has nothing under this name. Search the people behind it instead: its officers, members and the listed companies they bought into.\n'
+        fi
+        exit 0
+    fi
+
+    read=$(printf '%s' "$json" | jq -r '.hits.hits | length')
+    counts=$(printf '%s' "$json" | jq -r '
+        [.hits.hits[]._source.ciks[0] // empty]
+        | group_by(.) | map({cik: .[0], n: length}) | sort_by(-.n)
+        | .[] | "\(.cik) \(.n)"')
+    top=$(printf '%s\n' "$counts" | sed -n 1p)
+    second=$(printf '%s\n' "$counts" | sed -n 2p)
+
+    if [ -n "$second" ] && [ "${top#* }" = "${second#* }" ]; then
+        printf 'SEARCH      "%s": %s hits, no single filer leads\n' "$NAME" "$total" >&2
+        printf '%s\n' "$counts" | awk -v n="${top#* }" '$2 == n { printf "TIED        CIK %s on %s of the hits read\n", $1, $2 }' >&2
+        die 3 "pick one and run again with --cik"
+    fi
+
+    CIK="${top% *}"
+    SEARCH_TOTAL="$total"
+    SEARCH_READ="$read"
+    SEARCH_LEAD="${top#* }"
+}
+
+SEARCH_TOTAL=""
+SEARCH_READ=""
+SEARCH_LEAD=""
+
 main() {
     parse_args "$@"
     check_dependencies
 
     if [ -z "$CIK" ]; then
-        die 3 "name search arrives in the next release; for now pass --cik (see the README)"
+        find_cik
+        if [ "$JSON" -eq 0 ]; then
+            printf 'SEARCH      "%s": %s hits, CIK %s on %s of the %s read\n' \
+                "$NAME" "$SEARCH_TOTAL" "$CIK" "$SEARCH_LEAD" "$SEARCH_READ"
+        fi
     fi
     print_names "$CIK"
 }

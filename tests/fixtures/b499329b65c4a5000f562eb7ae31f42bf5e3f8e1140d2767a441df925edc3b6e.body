@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?><edgarSubmission xmlns="http://www.sec.gov/edgar/schedule13D" xmlns:com="http://www.sec.gov/edgar/common">
+  <headerData>
+    <submissionType>SCHEDULE 13D/A</submissionType>
+    <previousAccessionNumber>0001104659-24-115896</previousAccessionNumber>
+    <filerInfo>
+      <filer>
+        <filerCredentials>
+          <!-- Field: Pseudo-Tag; ID: Name; Data: CANADA PENSION PLAN INVESTMENT BOARD -->
+          <cik>0001283718</cik>
+          <ccc>XXXXXXXX</ccc>
+        </filerCredentials>
+      </filer>
+      <liveTestFlag>LIVE</liveTestFlag>
+
+
+    </filerInfo>
+  </headerData>
+  <formData>
+    <coverPageHeader>
+      <amendmentNo>2</amendmentNo>
+      <securitiesClassTitle>Common Stock, par value $0.50 per share</securitiesClassTitle>
+      <dateOfEvent>06/03/2025</dateOfEvent>
+      <previouslyFiledFlag>false</previouslyFiledFlag>
+      <issuerInfo>
+        <issuerCIK>0000078128</issuerCIK>
+        <issuerCUSIP>03836W103</issuerCUSIP>
+        <issuerName>Essential Utilities, Inc.</issuerName>
+        <address>
+          <com:street1>762 W. Lancaster Avenue</com:street1>
+          <com:city>Bryn Mawr</com:city>
+          <com:stateOrCountry>PA</com:stateOrCountry>
+          <com:zipCode>19010</com:zipCode>
+        </address>
+      </issuerInfo>
+      <authorizedPersons>
+        <notificationInfo>
+          <personName>Patrice Walch-Watson</personName>
+          <personPhoneNum>(416) 868-4075</personPhoneNum>
+          <personAddress>
+            <com:street1>Canada Pension Plan Investment Board</com:street1>
+            <com:street2>One Queen Street East, Suite 2500</com:street2>
+            <com:city>Toronto, Ontario</com:city>
+            <com:stateOrCountry>Z4</com:stateOrCountry>
+            <com:zipCode>M5C 2W5</com:zipCode>
+          </personAddress>
+        </notificationInfo>
+      </authorizedPersons>
+    </coverPageHeader>
+    <reportingPersons>
+      <reportingPersonInfo>
+        <reportingPersonCIK>0001283718</reportingPersonCIK>
+        <reportingPersonNoCIK>N</reportingPersonNoCIK>
+        <reportingPersonName>Canada Pension Plan Investment Board</reportingPersonName>
+        <memberOfGroup>b</memberOfGroup>
+        <fundType>WC</fundType>
+        <legalProceedings>N</legalProceedings>
+        <citizenshipOrOrganization>Z4</citizenshipOrOrganization>
+        <soleVotingPower>0.00</soleVotingPower>
+        <sharedVotingPower>11661095.00</sharedVotingPower>
+        <soleDispositivePower>0.00</soleDispositivePower>
+        <sharedDispositivePower>11661095.00</sharedDispositivePower>
+        <aggregateAmountOwned>11661095.00</aggregateAmountOwned>
+        <isAggregateExcludeShares>N</isAggregateExcludeShares>
+        <percentOfClass>4.16</percentOfClass>
+        <typeOfReportingPerson>CO</typeOfReportingPerson>
+        <commentContent>Item 13 is calculated based on 280,337,601 shares of common stock, par value $0.50 per share (the "Common Stock") of Essential Utilities, Inc. (formerly known as Aqua America, Inc.), a Pennsylvania corporation (the "Issuer"), outstanding as of April 25, 2025, as reported in the Issuer's Quarterly Report on Form 10-Q, filed with the Securities and Exchange Commission (the "SEC") on May 12, 2025 (the "Form 10-Q").</commentContent>
+      </reportingPersonInfo>
+      <reportingPersonInfo>
+        <reportingPersonCIK>0001563369</reportingPersonCIK>
+        <reportingPersonNoCIK>N</reportingPersonNoCIK>
+        <reportingPersonName>CPP Investment Board PMI-2 Inc.</reportingPersonName>
+        <memberOfGroup>b</memberOfGroup>
+        <fundType>AF</fundType>
+        <legalProceedings>N</legalProceedings>
+        <citizenshipOrOrganization>Z4</citizenshipOrOrganization>
+        <soleVotingPower>0.00</soleVotingPower>
+        <sharedVotingPower>11661095.00</sharedVotingPower>
+        <soleDispositivePower>0.00</soleDispositivePower>
+        <sharedDispositivePower>11661095.00</sharedDispositivePower>
+        <aggregateAmountOwned>11661095.00</aggregateAmountOwned>
+        <isAggregateExcludeShares>N</isAggregateExcludeShares>
+        <percentOfClass>4.16</percentOfClass>
+        <typeOfReportingPerson>CO</typeOfReportingPerson>
+        <commentContent>Item 13 is calculated based on 280,337,601 shares of Common Stock of the Issuer outstanding as of April 25, 2025, as reported in the Form 10-Q.</commentContent>
+      </reportingPersonInfo>
+    </reportingPersons>
+    <items1To7>
+      <item1>
+        <securityTitle>Common Stock, par value $0.50 per share</securityTitle>
+        <issuerName>Essential Utilities, Inc.</issuerName>
+        <issuerPrincipalAddress>
+          <com:street1>762 W. Lancaster Avenue</com:street1>
+          <com:city>Bryn Mawr</com:city>
+          <com:stateOrCountry>PA</com:stateOrCountry>
+          <com:zipCode>19010</com:zipCode>
+        </issuerPrincipalAddress>
+        <commentText>This Amendment No. 2 to Schedule 13D (this "Amendment No. 2") amends and supplements the statement on Schedule 13D filed with the SEC on March 24, 2020, as amended by Amendment No. 1 to Schedule 13D filed with the SEC on November 8, 2024 (as so amended and as further amended by this Amendment No. 2, the "Statement"), relating to the Common Stock of the Issuer. This Amendment No. 2 is being filed to disclose a reduction in the Reporting Persons' beneficial ownership of the Common Stock of the Issuer. Because the Reporting Persons no longer beneficially own greater than 5% of the Issuer's outstanding Common Stock, this Amendment No. 2 is the final amendment to the Statement and is an exit filing for the Reporting Persons.
+
+Capitalized terms used but not defined herein shall have the meanings ascribed to them in the Statement.</commentText>
+      </item1>
+      <item2>
+        <filingPersonName>The disclosure in the fourth and fifth paragraphs of Item 2 of the Statement is hereby replaced as follows:
+
+In accordance with the provisions of General Instructions C to Schedule 13D, as of [*], 2025, information concerning the name, business address, principal occupation and citizenship of each executive officer, director and controlling person, as applicable, of the Reporting Persons (collectively, the "Covered Persons"), as required by Item 2 of Schedule 13D, is provided on Schedule 1 (attached as Exhibit 99.1 hereto) and is incorporated by reference herein.</filingPersonName>
+        <principalBusinessAddress>See Item 2(a) above, which is incorporated by reference herein.</principalBusinessAddress>
+        <principalJob>See Item 2(a) above, which is incorporated by reference herein.</principalJob>
+        <hasBeenConvicted>Neither of the Reporting Persons nor, to the Reporting Persons' knowledge, any Covered Person has during the last five years been convicted in a criminal proceeding (excluding traffic violations or similar misdemeanors).</hasBeenConvicted>
+        <convictionDescription>Neither of the Reporting Persons nor, to the Reporting Persons' knowledge, any Covered Person has during the last five years been a party to a civil proceeding of a judicial or administrative body of competent jurisdiction and as a result of such proceeding was or is subject to a judgment, decree or final order enjoining future violations of, or prohibiting or mandating activities subject to, federal or state securities laws or finding any violation with respect to such laws.</convictionDescription>
+        <citizenship>See Item 2(a) above, which is incorporated by reference herein.</citizenship>
+      </item2>
+      <item3>
+        <fundsSource>Item 3 of the Statement is hereby amended and supplemented as follows:
+
+The disclosure regarding the Block Sale in Item 4 is incorporated by reference herein.</fundsSource>
+      </item3>
+      <item4>
+        <transactionPurpose>Item 4 of the Statement is hereby amended and supplemented as follows:
+
+On June 3, 2025, the Reporting Persons sold an aggregate of 10,000,000 shares of Common Stock in an unregistered block sale transaction pursuant to Rule 144 under the Securities Act of 1933, as amended, at a net price per share of $37.0081 (the "Block Sale").
+
+The Block Sale was consummated as part of the Reporting Persons' normal course evaluation of their investment. The Reporting Persons intend to monitor and evaluate their investment on an ongoing basis and expect to regularly review and consider alternative ways of maximizing their return on such investment. Subject to the Shareholders Agreement, market conditions, valuations, regulatory approvals and any other approvals, the Reporting Persons may acquire additional shares of Common Stock or dispose of shares of Common Stock in open market transactions, privately negotiated transactions or otherwise.
+
+Subject to the Shareholders Agreement, market conditions, valuations, regulatory approvals and any other approvals, the Reporting Persons may acquire additional shares of Common Stock or dispose of shares of Common Stock in open market transactions, privately negotiated transactions or otherwise.</transactionPurpose>
+      </item4>
+      <item5>
+        <percentageOfClassSecurities>Item 5(a) of the Statement is hereby amended and restated as follows:
+
+See Items 7 to 11 and Item 13 on page 2 of this Schedule 13D.
+
+The Reporting Persons beneficially own, and have shared voting power and shared dispositive power with respect to, [11,661,095] shares of the Common Stock, representing approximately [4.16]% of the outstanding Common Stock. Such percentage is calculated based on 280,337,601 shares of Common Stock outstanding as of April 25, 2025, as reported in the Form 10-Q.</percentageOfClassSecurities>
+        <numberOfShares>See Item 5(a) above, which is incorporated by reference herein.</numberOfShares>
+        <transactionDesc>Except as described in Item 3 above or elsewhere in this Schedule 13D, neither of the Reporting Persons nor, to the Reporting Persons' knowledge, any Covered Person has effected any transactions in the Common Stock during the past sixty days.</transactionDesc>
+        <listOfShareholders>No person (other than the Reporting Persons) is known to the Reporting Persons or, to the Reporting Persons' knowledge, the Covered Persons, to have the right to receive or the power to direct the receipt of dividends from, or the proceeds from the sale of, any Common Stock covered by this Schedule 13D.</listOfShareholders>
+        <date5PercentOwnership>June 3, 2025</date5PercentOwnership>
+      </item5>
+      <item7>
+        <filedExhibits>Exhibit 99.1 List of Directors and Officers of Reporting Persons
+Exhibit 99.2 Power of Attorney of Canada Pension Plan Investment Board</filedExhibits>
+      </item7>
+    </items1To7>
+    <signatureInfo>
+      <signaturePerson>
+        <signatureReportingPerson>Canada Pension Plan Investment Board</signatureReportingPerson>
+        <signatureDetails>
+          <signature>/s/ Kathryn Daniels</signature>
+          <title>Kathryn Daniels / Managing Director, Head of Compliance</title>
+          <date>06/04/2025</date>
+        </signatureDetails>
+      </signaturePerson>
+      <signaturePerson>
+        <signatureReportingPerson>CPP Investment Board PMI-2 Inc.</signatureReportingPerson>
+        <signatureDetails>
+          <signature>/s/ Pierre Abinakle</signature>
+          <title>Pierre Abinakle / Secretary</title>
+          <date>06/04/2025</date>
+        </signatureDetails>
+      </signaturePerson>
+      <commentText>Exhibit 99.2 Power of Attorney of Canada Pension Plan Investment Board</commentText>
+    </signatureInfo>
+  </formData>
+
+</edgarSubmission>

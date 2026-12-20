@@ -8,7 +8,7 @@ It was written for [How to search SEC filings for a company](https://pcdrama.com
 
 ## Status
 
-Version 0.1.0 reads a company's name history from its CIK. The name search, the ownership filings, the cover pages and the signer check come in the next releases.
+Version 0.2.0 finds a company's CIK from its name and prints its name history. The ownership filings, the cover pages and the signer check come in the next releases.
 
 ## Install
 
@@ -23,16 +23,19 @@ It needs `curl`, `jq` and `xmllint`. macOS ships `curl` and `xmllint`, and recen
 ## Run
 
 ```bash
-./filing-trace.sh --ua "Your Name you@example.com" --cik 0001413745
+./filing-trace.sh --ua "Your Name you@example.com" "AirNet Technology"
 ```
 
 ```
+SEARCH      "AirNet Technology": 703 hits, CIK 0001413745 on 100 of the 100 read
 CIK 0001413745
 NAME        Yueda Digital Holding
 TICKERS     YDKG
 FORMER      AIRNET TECHNOLOGY INC.  from 2019-05-28 to 2025-09-18
 FORMER      AIRMEDIA GROUP INC.  from 2007-10-19 to 2019-05-17
 ```
+
+The name is searched as an exact phrase. The CIK printed is the filer most hits agree on; when two filers tie, the script lists both and stops, so pick one and run again with `--cik`. A name with no hits gets "EDGAR has nothing under this name", which is a normal answer for a private LLC: search the people behind it instead.
 
 Add `--json` for one JSON object instead. `--help` lists every option.
 
