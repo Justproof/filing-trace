@@ -38,3 +38,5 @@ bcd3eeaeb0152de8dde22eff08be974f1e5ce51d280b929d296b2f8179768837	https://www.sec
 23baf2f205a26aa2c47cc6944c60c958426f1e7eb2bec9ff5d67b88597235edf	https://www.sec.gov/Archives/edgar/data/9/000000000924000001/a.htm	synthetic: minimal old-style 13D cover page
 8e40b710bb1e9cbc01b03f9f0da31a13e7d23a77d30e7c8006cb6d39a71f05ad	https://www.sec.gov/Archives/edgar/data/9/000000000910000001/primary_doc.xml	synthetic: minimal Form D
 763b1aaebde0c82c5a23b23e5d755dc10ed69448179a885510ab5a87cbe49550	https://data.sec.gov/submissions/CIK0000000429.json	synthetic: the SEC answers 429 (status file, no body)
+42c60b0f5f96713598d5d813ec42b4b7c0c6dd2374b4f6a820a2482b5fcff43d	https://data.sec.gov/submissions/CIK0000000006.json	synthetic: lists a real 2010 13G that prints the name before the I.R.S. label
+6e24c4674b76a56ce936ee2368cd3d9594eeaeaee2cdc3332b7e39474b5f2ab7	https://www.sec.gov/Archives/edgar/data/6/000089457910000204/sr13g112710.htm	real body of the 2010 Sloane Robinson LLP 13G (accession 0000894579-10-000204), filed under a synthetic CIK path

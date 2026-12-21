@@ -106,6 +106,12 @@ contains "the older Form D is listed" "2010-05-05  D             0000000009-10-0
 contains "the I.R.S. line is skipped" "    Example Holdings Ltd.  |  citizenship Cayman Islands  |  CO  (from text, check the filing)" "$out"
 contains "Form D lists every relationship" "    Jane Example  |  address TEXAS (TX)  |  Executive Officer, Director" "$out"
 
+# A name printed before the I.R.S. label (the 2010 Sloane Robinson LLP 13G).
+out=$("$SCRIPT" --ua "Test test@example.com" --cik 6)
+contains "a name before the I.R.S. label is read" "    Sloane Robinson LLP  |  citizenship England & Wales  |  PN  (from text, check the filing)" "$out"
+contains "search next names it" 'filing-trace.sh "Sloane Robinson LLP"' "$out"
+case "$out" in *'filing-trace.sh ""'*) check "search next never offers an empty name" no yes ;; *) check "search next never offers an empty name" yes yes ;; esac
+
 # US-006: old HTML cover pages, in cover-page order, marked as read from text.
 out=$("$SCRIPT" --ua "Test test@example.com" --cik 0001413745)
 contains "the cap is reported" "COVERS      25 filings read, 33 more over the --max cap (raise it with --max)" "$out"

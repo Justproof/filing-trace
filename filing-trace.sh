@@ -355,7 +355,17 @@ parse_schedule_html() {
                 name = substr(text, start, stop - start)
                 lname = tolower(name)
                 at = index(lname, "(entities only)")
-                if (at) name = substr(name, at + 15)
+                # Most covers print the name after the I.R.S. label; some (a 2010
+                # 13G by Sloane Robinson LLP) print it before.
+                if (at) {
+                    after = substr(name, at + 15)
+                    if (clean(after) ~ /[A-Za-z][A-Za-z]/) {
+                        name = after
+                    } else {
+                        name = substr(name, 1, at - 1)
+                        if (match(tolower(name), /i\.? ?r\.? ?s\.? +identification/)) name = substr(name, 1, RSTART - 1)
+                    }
+                }
                 cstart = cut(text, low, stop, "citizenship or place of organization")
                 if (!cstart) break
                 cstart += length("citizenship or place of organization")
